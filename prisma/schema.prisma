@@ -1,0 +1,69 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  ADMIN
+  REVIEWER
+  BIDDER
+}
+
+enum TenderStatus {
+  DRAFT
+  OPEN
+  CLOSED
+  AWARDED
+}
+
+model User {
+  id           String     @id @default(uuid())
+  email        String     @unique
+  name         String
+  passwordHash String
+  role         Role       @default(BIDDER)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  tenders      Tender[]   @relation("UserTenders")
+  documents    Document[] @relation("UserDocuments")
+  auditLogs    AuditLog[] @relation("UserAuditLogs")
+}
+
+model Tender {
+  id          String       @id @default(uuid())
+  title       String
+  description String
+  status      TenderStatus @default(DRAFT)
+  createdById String
+  createdBy   User         @relation("UserTenders", fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  documents   Document[]   @relation("TenderDocuments")
+}
+
+model Document {
+  id           String   @id @default(uuid())
+  name         String
+  s3Url        String
+  s3Key        String
+  size         Int
+  mimeType     String
+  tenderId     String?
+  tender       Tender?  @relation("TenderDocuments", fields: [tenderId], references: [id], onDelete: Cascade)
+  uploadedById String
+  uploadedBy   User     @relation("UserDocuments", fields: [uploadedById], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  action    String
+  metadata  String?
+  timestamp DateTime @default(now())
+  userId    String?
+  user      User?    @relation("UserAuditLogs", fields: [userId], references: [id], onDelete: SetNull)
+}
